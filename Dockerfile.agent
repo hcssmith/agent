@@ -1,0 +1,47 @@
+FROM alpine:3
+ARG PI_VERSION='latest'
+ARG USER_UID=1000
+ARG USER_GID=1000
+ENV TERM=xterm-256color
+ENV HOME=/home/pi
+
+# System dependencies
+RUN apk add --no-cache \
+    bash \
+    ca-certificates \
+    curl \
+    diffutils \
+    fd \
+    file \
+    git \
+    jq \
+    make \
+    nodejs \
+    npm \
+    patch \
+    ripgrep \
+    tar \
+    unzip
+
+# User creation + directory setup (combined into one layer)
+RUN addgroup -g ${USER_GID} pi && \
+    adduser -u ${USER_UID} -G pi -D -h /home/pi -s /bin/bash pi && \
+    mkdir -p /app /home/pi/.pi/agent/extensions /home/pi/.pi/agent/sessions
+
+# Install pi (changes with PI_VERSION)
+RUN npm install -g @mariozechner/pi-coding-agent@${PI_VERSION} && \
+    npm cache clean --force
+
+# Third-party extension (no dependency on local files)
+RUN pi install npm:@ifi/pi-plan
+
+# Local files (most volatile — placed last to maximize cache hits)
+COPY extensions/ /home/pi/.pi/agent/extensions/
+COPY settings.json /home/pi/.pi/agent/settings.json
+
+# Single ownership fix for all copied content
+RUN chown -R pi:pi /app /home/pi
+
+USER pi
+WORKDIR /app
+ENTRYPOINT ["pi"]

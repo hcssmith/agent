@@ -1,0 +1,24 @@
+#!/bin/bash
+
+# Build the pi-coding-agent Docker image
+# Run this from the directory containing Dockerfile.agent
+#
+# Usage: ./build-pi [options]
+#
+# Environment variables:
+#   IMAGE_NAME  - Docker image name (default: pi-agent)
+#   DOCKERFILE  - Dockerfile to use (default: Dockerfile.agent)
+#   PI_VERSION  - Version of @mariozechner/pi-coding-agent to install (default: latest)
+
+set -e
+
+IMAGE_NAME="${IMAGE_NAME:-pi-agent}"
+DOCKERFILE="${DOCKERFILE:-Dockerfile.agent}"
+
+echo "Building Docker image '${IMAGE_NAME}' from '${DOCKERFILE}'..."
+docker build -f "${DOCKERFILE}" \
+    --build-arg USER_UID=$(id -u) \
+    --build-arg USER_GID=$(id -g) \
+    -t "${IMAGE_NAME}" .
+
+echo "Done. Image '${IMAGE_NAME}' is ready."

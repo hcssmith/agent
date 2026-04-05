@@ -1,0 +1,9 @@
+{
+  "defaultProvider": "zai",
+  "defaultModel": "glm-5.1",
+  "hideThinkingBlock": true,
+  "quietStartup": false,
+  "terminal": {
+    "showImages": false
+  }
+}

@@ -1,0 +1,64 @@
+#!/bin/bash
+
+# Run a pi-coding-agent container
+# Assumes the image has already been built with build-pi
+# Designed to be installed to ~/.local/bin for global use
+#
+# Usage: run-pi [options]
+#
+# Environment variables:
+#   IMAGE_NAME          - Docker image name (default: pi-agent)
+#   MODELS_JSON         - Path to models.json (default: ~/.pi/agent/models.json)
+#   WORK_DIR            - Directory to mount as /app (default: current directory)
+#   ANTHROPIC_API_KEY   - Passed through to container if set
+#   OPENAI_API_KEY      - Passed through to container if set
+#   GOOGLE_API_KEY      - Passed through to container if set
+#   OPENROUTER_API_KEY  - Passed through to container if set
+
+set -e
+
+IMAGE_NAME="${IMAGE_NAME:-pi-agent}"
+WORK_DIR="${WORK_DIR:-$(pwd)}"
+MODELS_JSON="${MODELS_JSON:-${HOME}/.pi/agent/models.json}"
+
+# Verify the image exists
+if ! docker images --format '{{.Repository}}' | grep -q "^${IMAGE_NAME}$"; then
+    echo "Error: Docker image '${IMAGE_NAME}' not found."
+    echo "Run 'build-pi' first to build the image."
+    exit 1
+fi
+
+# Unique container name using timestamp and PID to allow concurrent agents
+CONTAINER_NAME="pi-$(date +%s)-$$"
+
+echo "Starting pi-coding-agent container (${CONTAINER_NAME})..."
+
+# Build volume mounts
+VOLUMES=("-v" "${WORK_DIR}:/app")
+
+# Create named volume for persistent sessions (survives container removal)
+VOLUMES+=("-v" "pi-sessions:/home/pi/.pi/agent/sessions")
+
+# Mount models.json if it exists (don't mount the whole .pi dir —
+# that would overwrite bundled extensions in the image)
+if [ -f "${MODELS_JSON}" ]; then
+    VOLUMES+=("-v" "${MODELS_JSON}:/home/pi/.pi/agent/models.json:ro")
+fi
+
+# Pass through API key env vars if set
+ENV_FLAGS=()
+for var in ANTHROPIC_API_KEY OPENAI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY; do
+    if [ -n "${!var:-}" ]; then
+        ENV_FLAGS+=("-e" "${var}=${!var}")
+    fi
+done
+
+# Clear terminal so pi starts from a clean screen
+clear
+
+docker run -it --rm --init \
+    --name "${CONTAINER_NAME}" \
+    "${VOLUMES[@]}" \
+    "${ENV_FLAGS[@]}" \
+    -e "TERM=${TERM:-xterm-256color}" \
+    "${IMAGE_NAME}" "$@"
